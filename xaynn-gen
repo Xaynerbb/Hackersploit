@@ -1,0 +1,162 @@
+#!/bin/bash
+
+############################
+# COLORS (XAYNN STYLE)
+############################
+PURPLE='\033[1;35m'
+GREEN='\033[0;32m'
+RED='\033[0;31m'
+CYAN='\033[0;36m'
+YELLOW='\033[1;33m'
+NC='\033[0m'
+
+############################
+# DEFAULT VALUES
+############################
+LENGTH=12
+COUNT=1
+USE_SYMBOLS=true
+SAVE=false
+COPY=false
+OUTPUT_FILE="passwords.txt"
+
+############################
+# HELP MENU
+############################
+show_help() {
+    echo -e "${PURPLE}Xaynn Password Generator${NC}"
+    echo "Usage: $0 [options]"
+    echo
+    echo "Options:"
+    echo "  -l <length>        Password length (default: 12)"
+    echo "  -n <count>         Number of passwords (default: 1)"
+    echo "  --no-symbols       Exclude symbols"
+    echo "  --copy             Copy to clipboard"
+    echo "  --save             Save to passwords.txt"
+    echo "  -h                 Show this help menu"
+    echo
+    exit 0
+}
+
+############################
+# PARSE ARGUMENTS
+############################
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -l)
+            LENGTH="$2"
+            shift 2
+            ;;
+        -n)
+            COUNT="$2"
+            shift 2
+            ;;
+        --no-symbols)
+            USE_SYMBOLS=false
+            shift
+            ;;
+        --copy)
+            COPY=true
+            shift
+            ;;
+        --save)
+            SAVE=true
+            shift
+            ;;
+        -h)
+            show_help
+            ;;
+        *)
+            echo -e "${RED}Unknown option: $1${NC}"
+            show_help
+            ;;
+    esac
+done
+
+
+############################
+# INTERACTIVE MODE FALLBACK
+############################
+
+if [ $# -eq 0 ]; then
+    echo -e "${CYAN}Interactive Mode Activated${NC}"
+
+    read -p "Enter password length (default 12): " INPUT_LENGTH
+    read -p "How many passwords? (default 1): " INPUT_COUNT
+    read -p "Save to file? (y/n): " INPUT_SAVE
+    read -p "Copy to clipboard? (y/n): " INPUT_COPY
+    read -p "Use symbols? (y/n): " INPUT_SYMBOLS
+
+    LENGTH=${INPUT_LENGTH:-12}
+    COUNT=${INPUT_COUNT:-1}
+
+    [[ "$INPUT_SAVE" == "y" ]] && SAVE=true
+    [[ "$INPUT_COPY" == "y" ]] && COPY=true
+    [[ "$INPUT_SYMBOLS" == "n" ]] && USE_SYMBOLS=false
+fi
+
+
+
+############################
+# VALIDATION
+############################
+if ! [[ "$LENGTH" =~ ^[0-9]+$ ]] || [ "$LENGTH" -lt 4 ]; then
+    echo -e "${RED}Error: Length must be a number ≥ 4${NC}"
+    exit 1
+fi
+
+if ! [[ "$COUNT" =~ ^[0-9]+$ ]] || [ "$COUNT" -lt 1 ]; then
+    echo -e "${RED}Error: Count must be a positive number${NC}"
+    exit 1
+fi
+
+############################
+# CHARACTER SET
+############################
+if [ "$USE_SYMBOLS" = true ]; then
+    CHARSET='A-Za-z0-9!@#$%^&*()_+=-'
+else
+    CHARSET='A-Za-z0-9'
+fi
+
+############################
+# GENERATION FUNCTION
+############################
+generate_password() {
+    tr -dc "$CHARSET" < /dev/urandom | head -c "$LENGTH"
+    echo
+}
+
+############################
+# MAIN EXECUTION
+############################
+echo -e "${PURPLE}🔐 Xaynn Password Generator${NC}"
+echo -e "${CYAN}Generating $COUNT password(s)...${NC}"
+echo
+
+for ((i=1; i<=COUNT; i++)); do
+    PASSWORD=$(generate_password)
+
+    echo -e "${GREEN}[$i] $PASSWORD${NC}"
+
+    # Copy to clipboard
+    if [ "$COPY" = true ]; then
+        echo -n "$PASSWORD" | xclip -selection clipboard 2>/dev/null
+    fi
+
+    # Save to file
+    if [ "$SAVE" = true ]; then
+        echo "$PASSWORD" >> "$OUTPUT_FILE"
+    fi
+done
+
+############################
+# SECURE FILE PERMISSION
+############################
+if [ "$SAVE" = true ]; then
+    chmod 600 "$OUTPUT_FILE"
+    echo
+    echo -e "${YELLOW}Saved to $OUTPUT_FILE (secured)${NC}"
+fi
+
+echo -e "${PURPLE}Done.${NC}"
